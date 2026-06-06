@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magyarország Monitor — Adatalapú áttekintés</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#1c2733; --muted:#5b6b7a;
+    --accent:#2d6a8f; --accent2:#c0622a; --good:#2e8b57; --warn:#b8860b; --bad:#b03a2e;
+    --line:#dde3e8; --tab-bg:#e9eef2;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;}
+  header{background:linear-gradient(135deg,#1d3f57,#2d6a8f);color:#fff;padding:28px 18px 18px;}
+  header .wrap{max-width:1180px;margin:0 auto;}
+  header h1{margin:0 0 6px;font-size:1.9rem;}
+  header p.tagline{margin:0 0 14px;font-size:1.05rem;color:#dce9f1;max-width:760px;}
+  .disclaimer-top{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:10px 14px;font-size:.86rem;color:#eef5fa;max-width:820px;}
+  nav{background:var(--tab-bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50;}
+  nav .wrap{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;}
+  nav button{background:none;border:none;padding:14px 20px;font-size:.97rem;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;}
+  nav button.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--card);}
+  nav button:hover{color:var(--accent);}
+  main{max-width:1180px;margin:0 auto;padding:22px 18px 60px;}
+  .tab{display:none;}
+  .tab.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+  h2.section-title{font-size:1.5rem;margin:0 0 4px;color:var(--ink);}
+  p.section-sub{color:var(--muted);margin:0 0 20px;font-size:.96rem;}
+  .grid{display:grid;gap:16px;}
+  .grid.cols-3{grid-template-columns:repeat(3,1fr);}
+  .grid.cols-2{grid-template-columns:repeat(2,1fr);}
+  @media (max-width:880px){.grid.cols-3,.grid.cols-2{grid-template-columns:1fr;}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;}
+  .summary-box{background:#eaf3f8;border-left:4px solid var(--accent);border-radius:8px;padding:16px 18px;margin-bottom:18px;}
+  .summary-box h3{margin:0 0 6px;font-size:1.05rem;color:var(--accent);}
+  .summary-box p{margin:0;color:var(--ink);font-size:.97rem;}
+  .findings{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px;}
+  @media (max-width:880px){.findings{grid-template-columns:1fr;}}
+  .finding{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:8px;padding:14px 16px;}
+  .finding .num{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--accent2);font-weight:700;}
+  .finding p{margin:6px 0 0;font-size:.93rem;}
+  .indicator{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;}
+  .indicator h4{margin:0 0 8px;font-size:.92rem;color:var(--muted);font-weight:600;}
+  .indicator .val{font-size:1.6rem;font-weight:700;color:var(--ink);}
+  .indicator .delta{font-size:.85rem;font-weight:600;margin-left:6px;}
+  .delta.up{color:var(--good);} .delta.down{color:var(--bad);} .delta.flat{color:var(--warn);}
+  .indicator .trend{font-size:.82rem;color:var(--muted);margin:6px 0;}
+  .indicator .desc{font-size:.85rem;color:var(--muted);margin:4px 0 8px;}
+  .indicator .upd{font-size:.74rem;color:#8a99a6;}
+  .chart-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:20px;}
+  .chart-card h3{margin:0 0 4px;font-size:1.12rem;}
+  .chart-card .chart-wrap{position:relative;height:320px;margin:14px 0;}
+  .explainer{background:#f7faf9;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:.88rem;color:var(--ink);margin-top:10px;}
+  .explainer b{color:var(--accent);}
+  .source-box{font-size:.78rem;color:var(--muted);margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;}
+  .source-box a{color:var(--accent);}
+  .warn-box{background:#fdf3e7;border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;font-size:.85rem;color:#6b4d12;margin-top:10px;}
+  .warn-box b{color:var(--warn);}
+  .ranking{list-style:none;margin:0;padding:0;}
+  .ranking li{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:.92rem;}
+  .ranking li:last-child{border-bottom:none;}
+  .ranking .place{display:inline-block;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;text-align:center;line-height:26px;font-size:.8rem;font-weight:700;margin-right:10px;}
+  .ranking .place.bottom{background:var(--bad);}
+  .ranking .score{font-weight:700;color:var(--accent);}
+  .profile-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
+  .profile-card h4{margin:0 0 8px;font-size:1.02rem;color:var(--accent);}
+  .profile-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.86rem;}
+  .profile-card dt{color:var(--muted);}
+  .profile-card dd{margin:0;font-weight:600;}
+  table.datatable{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:10px;}
+  table.datatable th, table.datatable td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;}
+  table.datatable th:first-child, table.datatable td:first-child{text-align:left;}
+  table.datatable th{color:var(--muted);font-weight:600;font-size:.78rem;text-transform:uppercase;}
+  .badge{display:inline-block;background:#eaf3f8;color:var(--accent);font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:8px;vertical-align:middle;}
+  .badge.own{background:#fbeee6;color:var(--accent2);}
+  .map-ind-btn{background:var(--tab-bg);border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:.8rem;cursor:pointer;color:var(--muted);font-weight:600;transition:background .15s,color .15s,border-color .15s;}
+  .map-ind-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .map-ind-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .map-ind-btn.active:hover{color:#fff;}
+  .map-legend{display:flex;align-items:center;gap:14px;font-size:.78rem;color:var(--muted);margin-top:10px;flex-wrap:wrap;}
+  .map-legend .swatch{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:middle;margin-right:4px;}
+  footer{background:#1d3f57;color:#cfe0ea;padding:22px 18px;font-size:.83rem;text-align:center;}
+  footer a{color:#9fd0ee;}
+  .registry{width:100%;border-collapse:collapse;font-size:.8rem;}
+  .registry th,.registry td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
+  .registry th{background:#eaf0f4;}
+  details.method-block{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px;}
+  details.method-block summary{font-weight:700;cursor:pointer;color:var(--accent);font-size:1.0rem;}
+  details.method-block[open] summary{margin-bottom:8px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Magyarország Monitor <span style="font-size:.95rem;font-weight:600;background:rgba(255,255,255,.18);border-radius:20px;padding:3px 12px;vertical-align:middle;">MVP-verzió</span></h1>
+    <p class="tagline">Adatalapú áttekintés a gazdaság, ingatlanpiac, demográfia és régiós különbségek alakulásáról</p>
+    <div class="disclaimer-top" style="margin-bottom:8px;">
+      <strong>Ez egy MVP (minimum életképes) verzió</strong>: korlátozott számú mutatóra és vármegyére épül, ott ahol a feldolgozott KSH-táblákban teljes adatsor állt rendelkezésre. A mutatókészlet és a vármegyei lefedettség folyamatosan bővül — az aktuális korlátok minden oldalon és a Módszertan fülön jelölve vannak.
+    </div>
+    <div class="disclaimer-top">
+      Ez az oldal <strong>nem a KSH hivatalos oldala</strong>, hanem nyilvánosan elérhető KSH-adatok (STADAT) felhasználásával készült <strong>független adatvizualizációs projekt</strong>. A bemutatott elemzések, csoportosítások és saját számított mutatók a szerző értelmezései — nem KSH-publikációk. Minden adatnál aktív forráshivatkozás található.
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <button class="tab-btn active" data-tab="tab-overview">Áttekintés</button>
+    <button class="tab-btn" data-tab="tab-economy">Gazdaság</button>
+    <button class="tab-btn" data-tab="tab-realestate">Ingatlan</button>
+    <button class="tab-btn" data-tab="tab-demography">Demográfia</button>
+    <button class="tab-btn" data-tab="tab-regions">Régiók</button>
+    <button class="tab-btn" data-tab="tab-methodology">Módszertan</button>
+  </div>
+</nav>
+
+<main>
+
+<!-- ================= ÁTTEKINTÉS ================= -->
+<section id="tab-overview" class="tab active">
+  <h2 class="section-title">Áttekintés</h2>
+  <p class="section-sub">Mit mutatnak a hivatalos adatok arról, merre tart Magyarország gazdaságilag, demográfiailag és régiós szinten?</p>
+
+  <div class="summary-box">
+    <h3>Helyzetkép röviden</h3>
+    <p>Az elmúlt évek adatai vegyes képet mutatnak: az infláció a 2022–2023-as csúcs (15–17%) után 2024-re 3,7%-ra mérséklődött, a munkanélküliség történelmi mélyponton van (3,6% körül), ugyanakkor az ország népessége tartósan csökken, és a fejlődés erősen egyenlőtlen a régiók között — Budapest környéke (Pest vármegye) népessége nő, miközben több keleti és északkeleti vármegyében tartós elvándorlás és elöregedés látszik.</p>
+  </div>
+
+  <div class="findings">
+    <div class="finding"><div class="num">1. megállapítás</div><p>Az infláció 2022–2023-ban Magyarországon volt az egyik legmagasabb az EU-ban (15,3%, majd 17,0%), de 2024-re 3,7%-ra csökkent — ez utalhat arra, hogy a korábbi áremelkedési hullám begyűrűzése lassul, bár a szint még mindig az EU-átlag felett lehet.</p></div>
+    <div class="finding"><div class="num">2. megállapítás</div><p>A munkanélküliségi ráta 2009 (9,7%) és 2022 (3,6%) között jelentősen csökkent országosan, de a vármegyék közti különbség továbbra is nagy: Győr-Moson-Sopronban 2,0%, Szabolcs-Szatmár-Beregben 8,4% volt 2022-ben.</p></div>
+    <div class="finding"><div class="num">3. megállapítás</div><p>2001 és 2026 (előzetes) között az ország népessége kb. 711 ezer fővel csökkent, miközben Pest vármegyéé 267 ezer fővel nőtt — ez arra utalhat, hogy a budapesti agglomeráció felé tartó belső vándorlás a régiók közötti egyenlőtlenségek egyik fő mozgatórugója lehet.</p></div>
+  </div>
+
+  <div class="grid cols-3" id="overview-indicators"></div>
+
+  <div class="grid cols-2" style="margin-top:22px;">
+    <div class="chart-card">
+      <h3>Infláció alakulása Magyarországon (1999=2000–2024)</h3>
+      <div class="chart-wrap"><canvas id="chart-ov-inflation"></canvas></div>
+      <div class="explainer"><b>Mit látunk?</b> A fogyasztói árak éves változása 2000 és 2024 között, az EU-átlaggal összevetve. <b>Miért fontos?</b> Az infláció közvetlenül befolyásolja a lakosság vásárlóerejét és a reálbérek alakulását. <b>Mire nem elég önmagában?</b> Nem mutatja, hogy mely termékcsoportok drágultak leginkább, és nem tükrözi a jövedelmi rétegek közti eltérő érintettséget.</div>
+      <div class="source-box">Forrás: KSH STADAT 1.1.3.1 (<a href="https://www.ksh.hu/stadat_files/ara/hu/ara0036.html" target="_blank" rel="noopener">ara0036</a>, Eurostat/OECD-adatbázis alapján). Letöltve: 2026-06-06.</div>
+    </div>
+    <div class="chart-card">
+      <h3>Munkanélküliségi ráta — országos és kiválasztott vármegyék</h3>
+      <div class="chart-wrap"><canvas id="chart-ov-unemp"></canvas></div>
+      <div class="explainer"><b>Mit látunk?</b> A munkanélküliségi ráta változása 2009 és 2022 között, országosan és néhány eltérő helyzetű vármegyében. <b>Miért fontos?</b> A foglalkoztatottság alapvetően meghatározza egy térség jövedelmi és demográfiai kilátásait. <b>Mire nem elég önmagában?</b> Nem mutatja a foglalkoztatás minőségét, az ingázást vagy a bérszínvonalat — ezeket érdemes együtt értelmezni.</div>
+      <div class="source-box">Forrás: KSH STADAT 2.1.X (<a href="https://www.ksh.hu/stadat_files/mun/hu/mun0083.html" target="_blank" rel="noopener">mun0083</a> — archív tábla, utódtáblája: mun0171). Letöltve: 2026-06-06.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Régiós rangsor — népességváltozás 2001–2026 (mind a 19 vármegye + főváros, szélsőértékek)</h3>
+    <ol class="ranking" id="overview-ranking"></ol>
+    <p style="font-size:.78rem;color:var(--muted);margin:10px 0 0;">A fenti lista a teljes 20 területi egységből az 5 legnagyobb növekedést és az 5 legnagyobb csökkenést mutatót emeli ki. A teljes, mind a 20 egységet tartalmazó rangsor a <b>Régiók</b> fülön található.</p>
+    <div class="source-box">Forrás: KSH STADAT 1.1 Népesség <a href="https://www.ksh.hu/stadat_files/nep/hu/nep0034.html" target="_blank" rel="noopener">nep0034</a> (lakónépesség, január 1.), saját számítás (2001→2026 változás %). Letöltve: 2026-06-06. <span class="badge own">Saját számítás KSH-adatok alapján</span></div>
+  </div>
+</section>
+
+<!-- ================= GAZDASÁG ================= -->
+<section id="tab-economy" class="tab">
+  <h2 class="section-title">Gazdaság</h2>
+  <p class="section-sub">Hogyan alakult az infláció, a bérek és a munkaerőpiac az elmúlt két évtizedben?</p>
+
+  <div class="summary-box">
+    <h3>Mi történt?</h3>
+    <p>Magyarországon 2022–2023-ban kiugróan magas (15–17%) volt az infláció, ami jelentősen megterhelte a háztartások vásárlóerejét; 2024-re ez a szint 3,7%-ra mérséklődött. Eközben a nettó átlagkereset nominálisan közel duplájára nőtt 2016 és 2022 között, miközben a munkanélküliség történelmi mélypontra süllyedt.</p>
+  </div>
+
+  <div class="chart-card">
+    <h3>1. Infláció idősor — Magyarország vs. EU-átlag (2000–2024)</h3>
+    <div class="chart-wrap"><canvas id="chart-ec-inflation"></canvas></div>
+    <div class="explainer"><b>Mit látunk?</b> Az éves fogyasztói árindex (előző évhez képest, %) Magyarországon és az EU-átlagban. <b>Miért fontos?</b> Az infláció mértéke meghatározza, hogy a bérnövekedés ténylegesen javítja-e az életszínvonalat. <b>Mire nem elég önmagában?</b> Az átlagos infláció eltakarja, hogy egyes termékcsoportok (pl. élelmiszer, energia) ennél jóval nagyobb mértékben drágulhattak.</div>
+    <div class="source-box">Forrás: KSH STADAT 1.1.3.1 (<a href="https://www.ksh.hu/stadat_files/ara/hu/ara0036.html" target="_blank" rel="noopener">ara0036</a> — Eurostat/OECD-adatbázis). Letöltve: 2026-06-06.</div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="chart-card">
+      <h3>2. Nettó átlagkereset alakulása (2016 → 2022)</h3>
+      <div class="chart-wrap"><canvas id="chart-ec-wages"></canvas></div>
+      <div class="explainer"><b>Mit látunk?</b> A teljes munkaidőben foglalkoztatottak nettó átlagkeresetének (Ft/hó) változása országosan és néhány vármegyében. <b>Miért fontos?</b> A bérszínvonal és annak térségi különbségei összefügghetnek a belső vándorlással és az ingatlanpiaci kereslettel. <b>Mire nem elég önmagában?</b> Nominális adat — az inflációval összevetve (reálbér) árnyaltabb képet ad a tényleges vásárlóerő-változásról.</div>
+      <div class="source-box">Forrás: KSH STADAT 2.1 Munkaerő (<a href="https://www.ksh.hu/stadat_files/mun/hu/mun0090.html" target="_blank" rel="noopener">mun0090</a> — archív tábla, utódtáblája: mun0193). Letöltve: 2026-06-06.</div>
+    </div>
+    <div class="chart-card">
+      <h3>3. Munkanélküliségi ráta változása (2009 → 2022)</h3>
+      <div class="chart-wrap"><canvas id="chart-ec-unemp-bar"></canvas></div>
+      <div class="explainer"><b>Mit látunk?</b> A munkanélküliségi ráta (%) két időpont közti változása országosan és kiválasztott vármegyékben. <b>Miért fontos?</b> A munkaerőpiaci feszesség hatással van a bérnyomásra és a térségek vonzerejére. <b>Mire nem elég önmagában?</b> Nem mutatja az inaktivitást, a részmunkaidős foglalkoztatást vagy az elvándorlás miatti statisztikai hatásokat.</div>
+      <div class="source-box">Forrás: KSH STADAT 2.1 (<a href="https://www.ksh.hu/stadat_files/mun/hu/mun0083.html" target="_blank" rel="noopener">mun0083</a>, archív — utódtáblája: mun0171). Letöltve: 2026-06-06.</div>
+    </div>
+  </div>
+
+  <div class="warn-box"><b>Értelmezési korlát:</b> a bemutatott munkaerőpiaci és bértáblák egy része archivált KSH-tábla (utolsó év: 2022); a frissebb, negyedéves bontású utódtáblák (mun0171, mun0193) folyamatos frissítésre váró adatforrásként szerepelnek a forrásregiszterben — ezek bevonása <i>adatfeldolgozás alatt</i>, a következő frissítési körben tervezett.</div>
+</section>
+
+<!-- ================= INGATLAN ================= -->
+<section id="tab-realestate" class="tab">
+  <h2 class="section-title">Ingatlan</h2>
+  <p class="section-sub">Hol épül a legtöbb lakás, és mi mozgatja a regionális ingatlanpiaci aktivitást?</p>
+
+  <div class="summary-box">
+    <h3>Mi történt?</h3>
+    <p>Az építőipari adatok 2025–2026-ban élénkülő lakásépítési kedvet mutatnak: 2025-ben 28 081 lakásra adtak ki építési engedélyt (+37% 2024-hez képest), miközben az átadott lakások száma 12 062-re csökkent (-9,3%). 2026 első negyedévében az engedélyek száma 64%-kal nőtt az előző év azonos időszakához képest — ez a mutató előretekintő jelzés lehet a következő évek lakáskínálatára nézve.</p>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="indicator">
+      <h4>Kiadott építési engedélyek (2025, teljes év)</h4>
+      <div class="val">28 081 db <span class="delta up">+37% év/év</span></div>
+      <div class="trend">Trend: élénkülő — előretekintő mutató</div>
+      <div class="desc">A kiadott építési engedélyek száma jelzi, mekkora lakásépítési aktivitásra lehet számítani a következő 1-3 évben.</div>
+      <div class="upd">Adat dátuma: 2025. teljes év | Frissítve: 2026. eleje</div>
+    </div>
+    <div class="indicator">
+      <h4>Átadott új lakások száma (2025, teljes év)</h4>
+      <div class="val">12 062 db <span class="delta down">-9,3% év/év</span></div>
+      <div class="trend">Trend: csökkenő (rövid távon), de az engedélyek alapján fordulat várható</div>
+      <div class="desc">Az átadott lakások száma a tényleges, megvalósult kínálatbővülést mutatja — ez jellemzően 1-3 évvel követi az engedélyezést.</div>
+      <div class="upd">Adat dátuma: 2025. teljes év | Frissítve: 2026. eleje</div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-top:18px;">
+    <h3>1. Lakásépítési ciklus: kiadott engedélyek vs. átadott lakások (2025 vs. 2026 Q1, év/év változás)</h3>
+    <div class="chart-wrap" style="height:280px;"><canvas id="chart-re-permits"></canvas></div>
+    <div class="explainer"><b>Mit látunk?</b> Az építési engedélyek és az átadott lakások számának éves változása két időszakban. <b>Miért fontos?</b> Az engedélyek az átadásokat 1-3 évvel megelőzve jeleznek előre — a jelenlegi engedélyezési fellendülés a kínálat bővülésére utalhat. <b>Mire nem elég önmagában?</b> Az engedélyek egy része nem valósul meg, és a térségi eloszlás (hol épül ténylegesen) ennél fontosabb lehet a helyi piacok szempontjából.</div>
+    <div class="source-box">Forrás: KSH gyorstájékoztató — Lakásépítés, lakásépítési engedélyek (<a href="https://www.ksh.hu/stadat_files/lak/hu/lak0020.html" target="_blank" rel="noopener">lak0020</a> / <a href="https://www.ksh.hu/stadat_files/lak/hu/lak0031.html" target="_blank" rel="noopener">lak0031</a> — vármegyei bontás: adatfeldolgozás alatt). Letöltve: 2026-06-06.</div>
+  </div>
+
+  <div class="chart-card">
+    <h3>2. Kísérleti régiós helyzetindex <span class="badge own">Saját számított, kísérleti mutató</span></h3>
+    <div class="chart-wrap"><canvas id="chart-re-index"></canvas></div>
+    <div class="explainer"><b>Mit látunk?</b> Egy saját szerkesztésű, 0–100 skálára vetített, <i>kísérleti jellegű</i> összevont mutató, amely a népességváltozást, az átlagkeresetet és a munkanélküliségi rátát kombinálja az adott vármegyére. <b>Miért fontos?</b> Ezek a tényezők közismerten összefüggésben állhatnak az ingatlanpiaci kereslettel — ahol nő a népesség és magas a jövedelem, ott jellemzően élénkebb az ingatlanpiac is. <b>Mire nem elég önmagában?</b> Az index NEM hivatalos KSH-mutató, NEM neveztük "ingatlanpiaci" vagy "vonzerő"-indexnek, mert egyelőre nem tartalmaz lakásár-, tranzakciós, vándorlási vagy lakásépítési adatot — egy korai, bővítendő kísérleti becslés, kizárólag a vizsgált vármegyék EGYMÁSHOZ viszonyított, relatív helyzetét mutatja.</div>
+    <div class="warn-box"><b>Értelmezési korlát:</b> az index jelenleg 3 alkomponensből áll (népességváltozás 2001–2026, nettó átlagkereset 2022, munkanélküliségi ráta 2022) azon vármegyékre, ahol mindhárom adat rendelkezésre állt. A teljes eredeti koncepció (vándorlási egyenleg, lakásépítési aktivitás, építési engedélyek bevonása) <i>adatfeldolgozás alatt</i> — a forrásregiszterben jelölve, következő verzióban bővül, és csak akkor kapja majd az "ingatlanpiaci vonzerő-index" elnevezést.</div>
+    <div class="source-box">Forrás: KSH STADAT, táblák: nep0034, mun0083, mun0090 (2022 / 2001–2026) | Letöltve: 2026-06-06 | Saját számítás: igen — képlet és korlátok a Módszertan fülön.</div>
+  </div>
+</section>
+
+<!-- ================= DEMOGRÁFIA ================= -->
+<section id="tab-demography" class="tab">
+  <h2 class="section-title">Demográfia</h2>
+  <p class="section-sub">Hol fogy gyorsabban a népesség, és mit jelez ez hosszú távon?</p>
+
+  <div class="summary-box">
+    <h3>Mi történt?</h3>
+    <p>Magyarország népessége 2001 és 2026 között mintegy 711 ezer fővel (kb. 7%-kal) csökkent. A csökkenés rendkívül egyenlőtlen: mind a 20 területi egység közül mindössze kettőben — Pesten és Győr-Moson-Sopronban — nőtt a lakosság (elsősorban belső vándorlás miatt), míg a legtöbb vidéki, különösen a dél-alföldi és észak-magyarországi vármegyékben (pl. Békés, Nógrád, Borsod-Abaúj-Zemplén, Tolna) tartósan és nagy ütemben csökken a népesség, és gyorsabban öregszik a társadalom.</p>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="chart-card">
+      <h3>1. Lakónépesség indexált alakulása kiválasztott vármegyékben (2001 = 100)</h3>
+      <div class="chart-wrap"><canvas id="chart-dem-pop"></canvas></div>
+      <div class="explainer"><b>Mit látunk?</b> A lakónépesség változása január 1-jei állapot szerint, 2001 = 100 bázisra indexálva — így az eltérő méretű vármegyék pályája egymással közvetlenül összevethető (a 100 alatti érték csökkenést, a 100 feletti növekedést jelez 2001-hez képest). <b>Miért fontos?</b> A népességváltozás hosszú távon meghatározza a munkaerő-utánpótlást, az iskolai/egészségügyi infrastruktúra szükségletét és a lakáspiaci keresletet. <b>Mire nem elég önmagában?</b> A teljes változás mögött eltérő arányban áll a természetes fogyás és a vándorlás — ezek szétválasztása pontosabb diagnózist adna; ez a bontás <i>adatfeldolgozás alatt</i> áll.</div>
+      <div class="source-box">Forrás: KSH STADAT, tábla: nep0034 (lakónépesség nem/vármegye/régió szerint, jan. 1.) | Időszak: 2001–2026 (2026: előzetes) | Letöltve: 2026-06-06 | Saját számítás: igen (2001=100 indexálás).</div>
+    </div>
+    <div class="chart-card">
+      <h3>2. Öregedési index — 2001 / 2012 / 2025 (100 fő 0–14 évesre jutó 65+ éves)</h3>
+      <div class="chart-wrap"><canvas id="chart-dem-aging"></canvas></div>
+      <div class="explainer"><b>Mit látunk?</b> Az öregedési index alakulása három referenciaévben, országosan és néhány eltérő ütemű vármegyében. <b>Miért fontos?</b> Minél magasabb az index, annál nagyobb az időskorúak aránya a fiatalokhoz képest — ez hosszú távon összefügghet a munkaerő-utánpótlással és a lakáskereslettel. <b>Mire nem elég önmagában?</b> Az index nem mutatja a vándorlás hatását a korstruktúrára, és nem helyettesíti a részletes korfa-elemzést.</div>
+      <div class="source-box">Forrás: KSH STADAT 1.1 (<a href="https://www.ksh.hu/stadat_files/nep/hu/nep0038.html" target="_blank" rel="noopener">nep0038</a> — eltartottsági ráták, öregedési index vármegye/régió szerint). Letöltve: 2026-06-06.</div>
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h3 style="margin-top:0;">Hol fogy gyorsabban a népesség?</h3>
+      <p style="font-size:.9rem;">A teljes vármegyei kör adatai szerint Békés (-24,6%), Nógrád (-20,1%), valamint Borsod-Abaúj-Zemplén és Tolna (egyaránt -19,7%) vármegyékben volt a legnagyobb arányú népességcsökkenés 2001–2026 között — ezekben a térségekben az elvándorlás és a természetes fogyás együttesen hathat.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Hol tartja magát / nő a lakosság?</h3>
+      <p style="font-size:.9rem;">Csak két vármegyében nőtt a lakosság 2001 és 2026 között: Pest (+24,9%) és Győr-Moson-Sopron (+8,2%) — mindkettő a fővárosi agglomeráció, illetve egy dinamikus nyugati gazdasági térség közelségéből profitálhat. A többi 17 vármegyében és a fővárosban is csökkent a népesség.</p>
+    </div>
+  </div>
+  <div class="warn-box" style="margin-top:14px;"><b>Értelmezési korlát:</b> a vándorlási egyenleg vármegyei bontású idősora ebben a verzióban <i>adatfeldolgozás alatt</i> áll (KSH STADAT nep0070/nep0075 táblák — a következő verzióban bővül), így a fenti megállapítások egyelőre a teljes népességváltozásból következtetnek a vándorlás lehetséges szerepére, ok-okozati bizonyíték nélkül.</div>
+</section>
+
+<!-- ================= RÉGIÓK ================= -->
+<section id="tab-regions" class="tab">
+  <h2 class="section-title">Régiók</h2>
+  <p class="section-sub">Hogyan különböznek a vármegyék jövedelem, munkaerőpiac, népesedés és ingatlanpiaci aktivitás szempontjából?</p>
+
+  <div class="summary-box">
+    <h3>Mi történt?</h3>
+    <p>A vármegyék közötti különbségek minden vizsgált mutatóban jelentősek: a legmagasabb és legalacsonyabb munkanélküliségi ráta között 2022-ben több mint négyszeres volt a különbség, a nettó átlagkereset közel kétszeres, a népesség alakulása pedig egyenesen ellentétes irányú egyes vármegyékben. Ez arra utalhat, hogy Magyarországon belül több, jelentősen eltérő pályán mozgó térség létezik.</p>
+  </div>
+
+  <div class="chart-card">
+    <h3>1. Vármegyetérkép — válassz mutatót <span class="badge own">Sematikus rácstérkép, kísérleti</span></h3>
+    <div id="county-map-controls" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px;"></div>
+    <div id="county-map" style="max-width:640px;margin:0 auto;"></div>
+    <div id="county-map-legend"></div>
+    <div class="explainer"><b>Mit látunk?</b> Magyarország 19 vármegyéjét és a fővárost egy <i>sematikus rácsban</i> ábrázoló térkép, amely a kiválasztott mutató szerint színezi a területeket (zöldebb = a feldolgozott mintán belül kedvezőbb, vörösebb = kedvezőtlenebb relatív pozíció). A <b>Népességváltozás</b> mutatónál — mivel a nep0034 tábla teljes vármegyei körben elérhető — mind a 20 terület színezve jelenik meg; a többi mutatónál (munkanélküliség, átlagkereset, öregedési index, kísérleti helyzetindex) a szürke mezők azt jelzik, hogy az adott vármegyére egyelőre nem áll rendelkezésre feldolgozott adat — ezek bővítése folyamatban van. <b>Miért fontos?</b> A térképi elrendezés segít egyszerre, térbeli kontextusban átlátni a régiós különbségeket — könnyebben felismerhetők az olyan minták, mint a Budapest-környéki és a keleti/északkeleti térségek közti eltérés. <b>Mire nem elég önmagában?</b> Ez <u>nem</u> földrajzilag pontos térképi vetület — a vármegyék elrendezése közelítő, sematikus rács (nem valódi határvonalakkal), amely egyelőre nem igényel külső térképi adatforrást. A pontos, GeoJSON-alapú vármegyehatárokkal készülő verzió a következő fejlesztési szakasz terve.</div>
+    <div class="warn-box"><b>Értelmezési korlát:</b> a térkép csak azokra a vármegyékre mutat színezett értéket, amelyekre a kiválasztott mutató ebben a verzióban feldolgozásra került (lásd a profilkártyákat és a forrásregisztert) — a többi vármegye <i>adatfeldolgozás alatt</i> jelöléssel, szürkén szerepel. A színskála relatív (a feldolgozott minta minimuma–maximuma között normalizált), nem abszolút minősítés — lásd a Módszertan fület.</div>
+    <div class="source-box">Forrás: KSH STADAT, táblák: nep0034, mun0083, mun0090, nep0038 (2001–2026 / 2022 / 2025) | Letöltve: 2026-06-06 | Saját számítás: igen (sematikus rács-elrendezés és relatív normalizálás — <b>nem földrajzi vetület</b>).</div>
+  </div>
+
+  <div class="chart-card">
+    <h3>2. Vármegyék teljes népességváltozási rangsora — mind a 19 vármegye + főváros (2001–2026)</h3>
+    <div class="chart-wrap" style="height:560px;"><canvas id="chart-rg-poprank"></canvas></div>
+    <div class="explainer"><b>Mit látunk?</b> Mind a 20 területi egység (19 vármegye + főváros) népességváltozása 2001 és 2026 között, az országos átlaggal (szürke, referenciasor) összevetve — a legnagyobb növekedéstől a legnagyobb csökkenésig rendezve. <b>Miért fontos?</b> Jól szemlélteti, hogy az országos átlag mögött mennyire eltérő egyedi pályák húzódnak meg, és teljes körű (nem csak mintavételes) képet ad a területi egyenlőtlenségekről. <b>Mire nem elég önmagában?</b> Önmagában nem mutatja meg, mekkora részben áll a változás mögött a természetes népmozgalom és mekkora részben a vándorlás — ez a bontás (KSH STADAT nep0070/nep0075) <i>adatfeldolgozás alatt</i> áll. Egy <i>jövedelem vs. népességváltozás</i> összevetés (scatter plot) szintén a következő verzió terve, ha a bérstatisztika is teljes vármegyei körben elérhető lesz.</div>
+    <div class="source-box">Forrás: KSH STADAT, tábla: nep0034 (lakónépesség, teljes vármegyei kör) | Időszak: 2001–2026 (2026: előzetes) | Letöltve: 2026-06-06 | Saját számítás: igen (változás % számítása, mind a 20 egységre).</div>
+  </div>
+
+  <div class="chart-card">
+    <h3>3. Hőtérkép: vármegye × mutató (2022 / 2025 referenciaértékek, normalizálva)</h3>
+    <div class="chart-wrap" id="heatmap-wrap"><div id="heatmap" style="display:grid;gap:3px;"></div></div>
+    <div class="explainer"><b>Mit látunk?</b> Négy mutató (munkanélküliség, átlagkereset, népességváltozás, öregedési index) relatív szintje vármegyénként, 0–100-ra normalizálva (zöld = kedvezőbb, vörös = kedvezőtlenebb a térség szempontjából). <b>Miért fontos?</b> Egyetlen táblázatban átlátható, mely vármegyék állnak jól/rosszul több dimenzió mentén egyszerre. <b>Mire nem elég önmagában?</b> A normalizálás relatív, vagyis egy "rossz" érték más országos kontextusban másként értékelendő — a hőtérkép nem abszolút minősítés.</div>
+    <div class="source-box">Forrás: KSH STADAT mun0083, mun0090, nep0034, nep0038 alapján <span class="badge own">saját számítás és normalizálás</span>. Letöltve: 2026-06-06.</div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Régiós rangsor — Kísérleti régiós helyzetindex <span class="badge own">Saját számított, kísérleti mutató</span></h3>
+    <ol class="ranking" id="regions-ranking"></ol>
+    <div class="source-box">Forrás: KSH STADAT, táblák: nep0034, mun0083, mun0090 (2022 / 2001–2026) | Letöltve: 2026-06-06 | Saját számítás: igen — <b>nem hivatalos KSH-mutató</b>, relatív (egymáshoz viszonyított) skála, képlet és korlátok a Módszertan fülön.</div>
+  </div>
+
+  <h3 style="margin:24px 0 12px;">Régiós profilkártyák</h3>
+  <div class="grid cols-3" id="region-profiles"></div>
+</section>
+
+<!-- ================= MÓDSZERTAN ================= -->
+<section id="tab-methodology" class="tab">
+  <h2 class="section-title">Módszertan</h2>
+  <p class="section-sub">Honnan származnak az adatok, hogyan készülnek a saját mutatók, és mire jó / nem jó ez az oldal.</p>
+
+  <details class="method-block" open>
+    <summary>Adatforrások</summary>
+    <p>Az oldalon megjelenő minden alapadat a Központi Statisztikai Hivatal (KSH) nyilvánosan elérhető <a href="https://www.ksh.hu/stadat" target="_blank" rel="noopener">STADAT táblarendszeréből</a> származik. Az alábbi táblákat használtuk fel ebben a verzióban:</p>
+    <table class="registry">
+      <tr><th>Mutató</th><th>KSH-tábla</th><th>Időszak</th><th>Frissítve (KSH)</th><th>Saját feldolgozás</th></tr>
+      <tr><td>Fogyasztói árindex (infláció), HU és EU-átlag</td><td><a href="https://www.ksh.hu/stadat_files/ara/hu/ara0036.html" target="_blank">ara0036</a></td><td>2000–2024</td><td>2025-07-11</td><td>Idősor-vizualizáció</td></tr>
+      <tr><td>Munkanélküliségi ráta vármegyénként</td><td><a href="https://www.ksh.hu/stadat_files/mun/hu/mun0083.html" target="_blank">mun0083</a> (archív, utódja: mun0171)</td><td>2009–2022</td><td>2023-02-24</td><td>Összehasonlító ábrák, index-komponens</td></tr>
+      <tr><td>Nettó átlagkereset vármegyénként</td><td><a href="https://www.ksh.hu/stadat_files/mun/hu/mun0090.html" target="_blank">mun0090</a> (archív, utódja: mun0193)</td><td>2016–2022</td><td>adatfeldolgozás alatt (pontos KSH-frissítési dátum még nincs feldolgozva)</td><td>Összehasonlító ábrák, index-komponens</td></tr>
+      <tr><td>Lakónépesség nem/vármegye/régió szerint</td><td><a href="https://www.ksh.hu/stadat_files/nep/hu/nep0034.html" target="_blank">nep0034</a></td><td>2001–2026 (2026: előzetes)</td><td>2026-03-27</td><td>Teljes vármegyei kör (19 vármegye + főváros + ország összesen, 21 egység) — változás%, teljes rangsor, indexált ábra, vármegyetérkép, index-komponens</td></tr>
+      <tr><td>Öregedési index, eltartottsági ráták vármegyénként</td><td><a href="https://www.ksh.hu/stadat_files/nep/hu/nep0038.html" target="_blank">nep0038</a></td><td>2001 / 2012 / 2025 (referenciaévek)</td><td>2025-06-27</td><td>Összehasonlító ábra</td></tr>
+      <tr><td>Lakásépítés, kiadott építési engedélyek</td><td><a href="https://www.ksh.hu/stadat_files/lak/hu/lak0020.html" target="_blank">lak0020</a> / <a href="https://www.ksh.hu/stadat_files/lak/hu/lak0031.html" target="_blank">lak0031</a></td><td>2024–2026 Q1</td><td>adatfeldolgozás alatt</td><td>Összehasonlító oszlopdiagram (országos szint; vármegyei bontás: következő verzióban bővül)</td></tr>
+      <tr><td>Vándorlási egyenleg vármegyénként</td><td>nep0070 / nep0075 (azonosítók megerősítve, adatok feldolgozása folyamatban)</td><td>—</td><td>—</td><td>Adatfeldolgozás alatt — tervezett bővítés a következő verzióban</td></tr>
+    </table>
+    <p style="font-size:.84rem;color:var(--muted);">A KSH minden adatának forrása: Központi Statisztikai Hivatal, STADAT és gyorstájékoztatók — <a href="https://www.ksh.hu/stadat" target="_blank" rel="noopener">https://www.ksh.hu/stadat</a>. A táblák egy része archivált (utolsó frissítés 2022–2023-ban); ezek utódtáblái (mun0171, mun0193) a következő frissítési körben kerülnek bevonásra.</p>
+  </details>
+
+  <details class="method-block">
+    <summary>Frissítés gyakorisága</summary>
+    <p>Tervezett frissítési ütem: a STADAT-táblák jellemzően éves vagy negyedéves gyakorisággal frissülnek a KSH részéről, ezért egy heti/havi frissítési ciklus elegendő és tiszteletben tartja a forrás terhelhetőségét. A jelen MVP-verzió egy adott letöltési időpont (2026-06-06) állapotát rögzíti; a tervezett architektúra (ütemezett, automatizált lekérdezés, gyorsítótárazás, csak a szükséges táblák lekérése, hibakezelés végtelen újrapróbálkozás nélkül) a következő fejlesztési fázisban valósulna meg.</p>
+  </details>
+
+  <details class="method-block">
+    <summary>Saját számított mutatók — képletek és korlátok</summary>
+    <p><b>Kísérleti régiós helyzetindex</b> <span class="badge own">saját számítás</span>: a három rendelkezésre álló komponens (népességváltozás 2001–2026 %, nettó átlagkereset 2022, munkanélküliségi ráta 2022 — fordítva súlyozva, mivel alacsonyabb érték kedvezőbb) 0–100 skálára normalizált, majd egyenlő súllyal (1/3–1/3–1/3) átlagolt értéke vármegyénként.</p>
+    <p style="font-family:monospace;background:#f4f6f8;padding:8px 10px;border-radius:6px;font-size:.82rem;">index = (norm(népességváltozás%) + norm(átlagkereset) + norm(100 − munkanélküliségi ráta)) / 3</p>
+    <p><b>Hőtérkép-normalizálás:</b> minden mutatót a megfigyelt vármegyei minimum–maximum tartományon belül 0–100-ra vetítettünk (min–max normalizálás), így az értékek relatív, nem abszolút összehasonlítást tesznek lehetővé.</p>
+    <div class="warn-box"><b>Korlátok:</b> az index NEM hivatalos KSH-mutató, nem tartalmaz lakásár- vagy tranzakciós adatot, és csak azokra a vármegyékre számoltuk ki, ahol mindhárom alapadat rendelkezésre állt ebben a verzióban. A teljes, eredetileg tervezett képlet (vándorlási egyenleg, lakásépítési aktivitás, kiadott engedélyek bevonásával) a forrásregiszter bővülésével kerül kiegészítésre. Minden saját mutató "<i>Saját számított, kísérleti mutató KSH-adatok alapján</i>" jelzéssel szerepel.</div>
+  </details>
+
+  <details class="method-block">
+    <summary>Fontos: az indexek relatívak, nem abszolút minősítések</summary>
+    <p>Minden saját számítású index és hőtérkép-érték <b>min–max normalizálással</b> készült: az adott mutató megfigyelt vármegyei legkisebb és legnagyobb értéke közé 0–100 skálát feszítettünk, és minden vármegyét ehhez a sávhoz viszonyítva helyeztünk el. Ez azt jelenti, hogy:</p>
+    <p style="font-size:.9rem;">— egy "100"-hoz közeli érték nem jelent objektív kiválóságot, csupán azt, hogy a <i>vizsgált minta legjobb értékéhez</i> áll legközelebb;<br>
+    — egy "0"-hoz közeli érték hasonlóan csak a minta legrosszabb értékéhez viszonyított relatív pozíciót mutatja;<br>
+    — ha a mintába új vármegye kerül be, vagy a referenciaérték (pl. országos átlag) változik, az összes vármegye relatív pozíciója és pontszáma is átalakulhat, anélkül, hogy a mögöttes valós helyzetük ténylegesen változott volna.</p>
+    <p>Emiatt az index- és hőtérkép-értékeket <b>kizárólag a feldolgozott minta egymáshoz viszonyított összevetésére</b> javasoljuk használni — nem országos vagy történelmi abszolút mércének. Az "Ország összesen" sorokat ezért külön, referenciaként (nem rangsorolt egységként) jelenítjük meg minden ranglistán.</p>
+  </details>
+
+  <details class="method-block">
+    <summary>Mire jó az oldal?</summary>
+    <p>Arra, hogy hozzáférhető, mindennapi nyelvre lefordított áttekintést adjon a magyar gazdaság, ingatlanpiac, demográfia és régiós különbségek alakulásáról — hivatalos KSH-adatok alapján, saját elemzéssel és vizualizációval kiegészítve. Segít kontextusba helyezni az olyan kérdéseket, mint "merre tart az ingatlanpiac", "hol nő/csökken a népesség", vagy "mely térségek teljesítenek jobban/rosszabbul".</p>
+  </details>
+
+  <details class="method-block">
+    <summary>Mire nem jó az oldal?</summary>
+    <p>Nem helyettesíti a KSH hivatalos publikációit, nem alkalmas befektetési, jogi vagy egyéni pénzügyi döntések önálló alapjául, és nem tekinthető tudományos igényű, recenzált elemzésnek. A saját számított mutatók szerkesztői döntéseken (súlyozás, normalizálás, mutatóválasztás) alapulnak, amelyek mások által másként is meghatározhatók lennének.</p>
+  </details>
+
+  <details class="method-block">
+    <summary>Forráshivatkozás</summary>
+    <p>Az oldal minden adatánál feltüntetjük a pontos KSH STADAT-tábla azonosítóját és aktív hivatkozását. Általános forrásmegjelölés: <i>"Forrás: KSH STADAT, [táblaazonosító], saját szerkesztés/számítás. Letöltve: 2026-06-06."</i> A KSH adatok és publikációk forrása minden esetben: Központi Statisztikai Hivatal — <a href="https://www.ksh.hu/stadat" target="_blank" rel="noopener">www.ksh.hu/stadat</a>.</p>
+  </details>
+
+  <details class="method-block">
+    <summary>Jogi és felhasználási megjegyzés</summary>
+    <p><b>Ez az oldal nem a KSH hivatalos oldala, hanem nyilvánosan elérhető KSH-adatok felhasználásával készült független adatvizualizációs projekt.</b> Az oldal nem tartalmaz KSH-logót, KSH-infografikát vagy a KSH saját vizuális termékeinek másolatát — kizárólag a nyers adatokat használja fel, saját elemzéssel, számítással és megjelenítéssel. A forráshivatkozások az illetékes KSH-felhasználási feltételeknek megfelelően aktív linkként, az adatoktól el nem választva szerepelnek.</p>
+  </details>
+</section>
+
+</main>
+
+<footer>
+  Független adatvizualizációs projekt. Nem a KSH hivatalos kiadványa. · Adatforrás: Központi Statisztikai Hivatal (<a href="https://www.ksh.hu/stadat" target="_blank" rel="noopener">KSH STADAT</a>) · Készült: 2026-06-06 · Magyarország Monitor (MVP)
+</footer>
+
+<script>
+/* ============================================================
+   ADATOK — minden érték a KSH STADAT táblákból (lásd forrásdobozok / Módszertan)
+   ============================================================ */
+const COLORS = {accent:'#2d6a8f', accent2:'#c0622a', good:'#2e8b57', bad:'#b03a2e', warn:'#b8860b', muted:'#9aa7b2'};
+
+// Infláció (CPI, előző évhez képest, %), HU és EU-átlag — KSH STADAT ara0036
+const inflationYears = [2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024];
+const inflationHU =   [10.0,9.1,5.2,4.7,6.8,3.5,4.0,7.9,6.0,4.0,4.7,3.9,5.7,1.7,0.0,0.1,0.4,2.4,2.9,3.4,3.4,5.2,15.3,17.0,3.7];
+const inflationEU =   [null,3.6,2.7,2.3,2.5,2.3,2.3,2.4,3.7,0.8,1.8,2.9,2.6,1.3,0.4,0.1,0.2,1.6,1.8,1.4,0.7,2.9,9.2,6.4,2.6];
+
+// Munkanélküliségi ráta (%), 2009 vs 2022 — KSH STADAT mun0083
+const unemployment = {
+  labels: ['Ország összesen','Budapest','Győr-Moson-Sopron','Szabolcs-Szatmár-Bereg'],
+  v2009: [9.7, 5.8, 6.3, 18.0],
+  v2022: [3.6, 2.3, 2.0, 8.4]
+};
+
+// Nettó átlagkereset (Ft/hó), 2016 vs 2022 — KSH STADAT mun0090
+const wages = {
+  labels: ['Ország összesen','Budapest','Szabolcs-Szatmár-Bereg'],
+  v2016: [175009, 226030, 118420],
+  v2022: [342984, 422052, 241855]
+};
+
+// Lakónépesség (fő), 2001 vs 2026 (előzetes) — KSH STADAT nep0034 — TELJES vármegyei kör (19 vármegye + főváros + ország összesen)
+// Az első 5 elem sorrendje (Ország összesen, Budapest, Pest, Szabolcs-Szatmár-Bereg, Borsod-Abaúj-Zemplén) szándékosan megegyezik
+// a korábbi, szűkített verzióval — így az indexre hivatkozó számítások (pl. idxPopChange, refPopChange) változatlanul érvényesek maradnak.
+const population = {
+  labels: ['Ország összesen','Budapest','Pest','Szabolcs-Szatmár-Bereg','Borsod-Abaúj-Zemplén',
+           'Fejér','Komárom-Esztergom','Veszprém','Győr-Moson-Sopron','Vas','Zala',
+           'Baranya','Somogy','Tolna','Heves','Nógrád','Hajdú-Bihar',
+           'Jász-Nagykun-Szolnok','Bács-Kiskun','Békés','Csongrád-Csanád'],
+  v2001: [10200298, 1759209, 1071898, 589989, 753497,
+          428115, 316998, 375617, 434209, 269149, 300496,
+          408147, 337930, 251594, 327733, 221605, 553264,
+          420461, 547954, 401919, 430514],
+  v2026: [9489000, 1676000, 1339000, 517000, 605000,
+          417000, 298000, 330000, 470000, 244000, 255000,
+          349000, 287000, 202000, 280000, 177000, 520000,
+          346000, 485000, 303000, 389000]
+};
+function popChangePct(i){ return ((population.v2026[i]-population.v2001[i])/population.v2001[i]*100); }
+// Reprezentatív, olvasható részhalmaz az indexált vonaldiagramhoz (a teljes 21-elemes sor a rangsorokat és a térképet táplálja)
+const demPopChartIdx = [0,1,2,3,4];
+
+// Öregedési index (100 fő 0-14 évesre jutó 65+ éves), 2001/2012/2025 — KSH STADAT nep0038
+const aging = {
+  labels: ['Ország összesen','Budapest','Zala','Szabolcs-Szatmár-Bereg'],
+  v2001: [91.3, 138.3, 102.1, 63.1],
+  v2012: [116.4, 149.1, 141.2, 79.9],
+  v2025: [145.5, 169.6, 205.2, 113.8]
+};
+
+// Lakásépítés / engedélyek — országos szintű gyorstájékoztató adatok (KSH, lak0020/lak0031; vármegyei bontás: adatfeldolgozás alatt)
+const housing = {
+  labels: ['2025 (teljes év, év/év %)','2026 Q1 (év/év %)'],
+  permits: [37, 64],
+  completions: [-9.3, 4.3]
+};
+
+/* ---- Saját számított, kísérleti mutató: "Kísérleti régiós helyzetindex" (3 komponensből, csak vármegyékre — az országos átlag külön referenciaként szerepel, nem versenyez a rangsorban) ---- */
+function norm(val, arr){ const min=Math.min(...arr), max=Math.max(...arr); return max===min?50:((val-min)/(max-min))*100; }
+
+// Vármegyék, ahol népesség, munkanélküliség ÉS átlagkereset is rendelkezésre áll
+const idxCounties = ['Budapest','Szabolcs-Szatmár-Bereg'];
+const idxPopChange = [popChangePct(1), popChangePct(3)];
+const idxWage      = [wages.v2022[1], wages.v2022[2]];
+const idxUnemp     = [unemployment.v2022[1], unemployment.v2022[3]];
+// Országos referenciaérték (nem rangsorolt egység, csak viszonyítási alap)
+const refPopChange = popChangePct(0), refWage = wages.v2022[0], refUnemp = unemployment.v2022[0];
+
+const ownIndex = idxCounties.map((c,i)=>{
+  const popArr = [...idxPopChange, refPopChange], wageArr=[...idxWage, refWage], unArr=[...idxUnemp, refUnemp];
+  const nPop = norm(idxPopChange[i], popArr);
+  const nWage = norm(idxWage[i], wageArr);
+  const nUnemp = norm(100-idxUnemp[i], unArr.map(u=>100-u));
+  return { county:c, score: (nPop+nWage+nUnemp)/3, pop:idxPopChange[i], wage:idxWage[i], unemp:idxUnemp[i] };
+}).sort((a,b)=>b.score-a.score);
+// Országos referenciaérték ugyanazon a normalizálási skálán
+const refScore = (()=>{
+  const popArr=[...idxPopChange, refPopChange], wageArr=[...idxWage, refWage], unArr=[...idxUnemp, refUnemp];
+  const nPop=norm(refPopChange,popArr), nWage=norm(refWage,wageArr), nUnemp=norm(100-refUnemp, unArr.map(u=>100-u));
+  return (nPop+nWage+nUnemp)/3;
+})();
+
+/* ============================================================
+   RENDER — Áttekintés indikátorboxok
+   ============================================================ */
+const overviewIndicators = [
+  {title:'Inflációs nyomás', year:'2024-es adat', archive:false, val:'3,7%', delta:'-13,3 pp 2023-hoz képest', dclass:'down', trend:'Trend: mérséklődő (2023: 17,0% → 2024: 3,7%)', desc:'A fogyasztói árak éves átlagos emelkedése. A csúcs után jelentősen csökkent, de érdemes együtt értelmezni a bérek alakulásával.', upd:'Forrás: ara0036 | Letöltve: 2026-06-06 | Saját számítás: nem'},
+  {title:'Munkaerőpiaci feszesség', year:'2022-es adat — archív KSH-tábla', archive:true, val:'3,6%', delta:'-6,1 pp 2009-hez képest', dclass:'down', trend:'Trend: javuló (2009→2022) — a friss negyedéves adat (mun0171) a következő frissítésben kerül be', desc:'Az országos munkanélküliségi ráta. Alacsony szintje szoros munkaerőpiacra utalhat, ami bérnyomást okozhat.', upd:'Forrás: mun0083 (archív, 2009–2022) | Letöltve: 2026-06-06 | Saját számítás: nem'},
+  {title:'Nettó átlagkereset, 2022', year:'2022-es adat — archív KSH-tábla', archive:true, val:'342 984 Ft/hó', delta:'+96% 2016-hoz képest (nominális)', dclass:'up', trend:'Trend: emelkedő (nominálisan közel duplázódott 2016–2022 között)', desc:'Országos nettó átlagkereset. Nominális adat — az inflációval összevetve árnyaltabb a tényleges vásárlóerő-kép. A frissebb adatok (mun0193) a következő frissítésben kerülnek be.', upd:'Forrás: mun0090 (archív, 2016–2022) | Letöltve: 2026-06-06 | Saját számítás: nem'},
+  {title:'Ingatlanpiaci aktivitás', year:'2025. év / 2026 Q1', archive:false, val:'+37% engedély', delta:'2025: 28 081 db kiadott engedély (teljes év)', dclass:'up', trend:'Trend: élénkülő — előretekintő mutató (2026 Q1: +64% év/év)', desc:'A kiadott építési engedélyek éves változása. Előretekintő jelzés a következő évek lakáskínálatára — a tényleges átadás jellemzően 1-3 évvel követi.', upd:'Forrás: KSH gyorstájékoztató lak0020/lak0031 (országos szint) | Letöltve: 2026-06-06 | Saját számítás: nem'},
+  {title:'Demográfiai nyomás', year:'2025-ös referenciaév', archive:false, val:'145,5', delta:'Öregedési index, +59% 2001-hez képest', dclass:'down', trend:'Trend: erősödő elöregedés (2001: 91,3 → 2012: 116,4 → 2025: 145,5)', desc:'100 fő 0–14 évesre jutó 65 éves és idősebb. Minél magasabb, annál nagyobb a demográfiai eltartási teher.', upd:'Forrás: nep0038 (2001/2012/2025 referenciaévek) | Letöltve: 2026-06-06 | Saját számítás: nem'},
+  {title:'Régiós eltérésmutató, 2022', year:'2022-es adatokból, saját számítás', archive:true, val:'~4,2×', delta:'legmagasabb / legalacsonyabb vármegyei munkanélküliség aránya', dclass:'flat', trend:'Trend: tartósan jelentős területi különbségek', desc:'A vármegyék közti munkanélküliségi és bérkülönbségek mértéke — minél nagyobb, annál egyenlőtlenebb a fejlettség. Relatív mutató: a vizsgált vármegyék közti szórást mutatja, nem abszolút minősítés.', upd:'Forrás: mun0083, mun0090 (2022) | Letöltve: 2026-06-06 | Saját számítás: igen'}
+];
+document.getElementById('overview-indicators').innerHTML = overviewIndicators.map(b=>`
+  <div class="indicator">
+    <h4>${b.title}</h4>
+    <div style="font-size:.74rem;font-weight:700;color:${b.archive?'var(--warn)':'var(--muted)'};text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px;">${b.year}${b.archive?' · archív tábla, nem aktuális állapot':''}</div>
+    <div><span class="val">${b.val}</span><span class="delta ${b.dclass}">${b.delta}</span></div>
+    <div class="trend">${b.trend}</div>
+    <div class="desc">${b.desc}</div>
+    <div class="upd">${b.upd}</div>
+  </div>`).join('');
+
+// Régiós rangsor (Áttekintés) — népességváltozás % (az országos átlag NEM versenyző egység, külön referenciasorként jelenik meg)
+const popRankingFullSorted = population.labels.map((l,i)=>({label:l, val:popChangePct(i)})).filter(r=>r.label!=='Ország összesen').sort((a,b)=>b.val-a.val);
+// Áttekintés: csak a szélső 5-5 (legnagyobb növekedés / legnagyobb csökkenés) jelenik meg — a teljes 20-elemes rangsor a Régiók fülön (chart-rg-poprank).
+const popRanking = [...popRankingFullSorted.slice(0,5), ...popRankingFullSorted.slice(-5)];
+document.getElementById('overview-ranking').innerHTML = popRanking.map((r,i)=>`
+  <li><span><span class="place ${r.val<0?'bottom':''}">${i<5?i+1:popRankingFullSorted.length-9+i}</span>${r.label}</span><span class="score">${r.val>0?'+':''}${r.val.toFixed(1)}%</span></li>`).join('')
+  + `<li style="border:none;margin-top:8px;padding-top:12px;border-top:1px dashed var(--line);font-size:.85rem;color:var(--muted);"><span><b>Referencia (nem rangsorolt egység):</b> Ország összesen</span><span style="font-weight:700;">${popChangePct(0).toFixed(1)}%</span></li>`;
+
+/* ============================================================
+   CHART.JS — diagramok
+   ============================================================ */
+Chart.defaults.font.family = "Segoe UI, Roboto, Helvetica, Arial, sans-serif";
+Chart.defaults.color = '#5b6b7a';
+
+function lineChart(ctx, labels, datasets, opts={}){
+  return new Chart(ctx, {type:'line', data:{labels, datasets}, options:Object.assign({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom'}},
+    scales:{y:{ticks:{callback:v=>v+(opts.suffix||'')}}}
+  }, opts.chartOpts||{})});
+}
+function barChart(ctx, labels, datasets, opts={}){
+  return new Chart(ctx, {type:'bar', data:{labels, datasets}, options:Object.assign({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom'}},
+    scales:{y:{beginAtZero:true, ticks:{callback:v=>(opts.format?opts.format(v):v)}}}
+  }, opts.chartOpts||{})});
+}
+
+// Áttekintés: infláció
+lineChart(document.getElementById('chart-ov-inflation'), inflationYears, [
+  {label:'Magyarország', data:inflationHU, borderColor:COLORS.accent2, backgroundColor:'transparent', tension:.2, borderWidth:2.4},
+  {label:'EU-átlag', data:inflationEU, borderColor:COLORS.accent, backgroundColor:'transparent', tension:.2, borderWidth:2, borderDash:[5,3]}
+], {suffix:'%'});
+
+// Áttekintés: munkanélküliség
+barChart(document.getElementById('chart-ov-unemp'), unemployment.labels, [
+  {label:'2009', data:unemployment.v2009, backgroundColor:'#9fc1d4'},
+  {label:'2022', data:unemployment.v2022, backgroundColor:COLORS.accent}
+], {format:v=>v+'%'});
+
+// Gazdaság: infláció (ugyanaz, külön canvas)
+lineChart(document.getElementById('chart-ec-inflation'), inflationYears, [
+  {label:'Magyarország', data:inflationHU, borderColor:COLORS.accent2, backgroundColor:'transparent', tension:.2, borderWidth:2.4},
+  {label:'EU-átlag', data:inflationEU, borderColor:COLORS.accent, backgroundColor:'transparent', tension:.2, borderWidth:2, borderDash:[5,3]}
+], {suffix:'%'});
+
+// Gazdaság: bérek
+barChart(document.getElementById('chart-ec-wages'), wages.labels, [
+  {label:'2016', data:wages.v2016, backgroundColor:'#9fc1d4'},
+  {label:'2022', data:wages.v2022, backgroundColor:COLORS.accent}
+], {format:v=>(v/1000)+' eFt'});
+
+// Gazdaság: munkanélküliség (vízszintes oszlopdiagram, változás)
+barChart(document.getElementById('chart-ec-unemp-bar'), unemployment.labels, [
+  {label:'2009 (%)', data:unemployment.v2009, backgroundColor:'#e3b9a8'},
+  {label:'2022 (%)', data:unemployment.v2022, backgroundColor:COLORS.accent2}
+], {format:v=>v+'%'});
+
+// Ingatlan: engedélyek vs átadások
+barChart(document.getElementById('chart-re-permits'), housing.labels, [
+  {label:'Kiadott építési engedélyek (év/év, %)', data:housing.permits, backgroundColor:COLORS.good},
+  {label:'Átadott lakások (év/év, %)', data:housing.completions, backgroundColor:COLORS.accent2}
+], {format:v=>v+'%', chartOpts:{scales:{y:{ticks:{callback:v=>v+'%'}}}}});
+
+// Ingatlan: saját, kísérleti index (+ országos referenciaérték külön oszlopként, eltérő színnel jelölve)
+const idxChartLabels = [...ownIndex.map(o=>o.county), 'Ország összesen (referencia)'];
+const idxChartData = [...ownIndex.map(o=>Math.round(o.score*10)/10), Math.round(refScore*10)/10];
+barChart(document.getElementById('chart-re-index'), idxChartLabels, [
+  {label:'Kísérleti régiós helyzetindex (0–100, saját, kísérleti számítás — relatív skála)', data:idxChartData,
+   backgroundColor:[...ownIndex.map((o,i)=>i===0?COLORS.good:COLORS.bad), COLORS.muted]}
+], {format:v=>v});
+
+// Demográfia: népesség, indexálva (2001 = 100), hogy a vármegyék pályája közvetlenül összevethető legyen
+// A diagram olvashatósága miatt egy reprezentatív részhalmazt mutatunk — a teljes 21-elemes (19 vármegye + főváros + ország) adatsor
+// a Régiók fülön található teljes rangsort és a vármegyetérképet táplálja (lásd ott).
+lineChart(document.getElementById('chart-dem-pop'), ['2001','2026 (előzetes)'], demPopChartIdx.map((i,k)=>({
+  label: population.labels[i] + ` (${(population.v2026[i]/population.v2001[i]*100).toFixed(1)})`,
+  data:[100, Math.round(population.v2026[i]/population.v2001[i]*1000)/10],
+  borderColor: i===0?COLORS.muted:[COLORS.accent,COLORS.good,COLORS.bad,COLORS.warn][k-1],
+  backgroundColor:'transparent', borderWidth: i===0?3:2, borderDash: i===0?[6,3]:[]
+})), {chartOpts:{scales:{y:{title:{display:true,text:'Index (2001 = 100)'}, ticks:{callback:v=>v}}}}});
+
+// Demográfia: öregedési index
+lineChart(document.getElementById('chart-dem-aging'), ['2001','2012','2025'], aging.labels.map((l,i)=>({
+  label:l, data:[aging.v2001[i],aging.v2012[i],aging.v2025[i]],
+  borderColor:[COLORS.muted,COLORS.accent,COLORS.warn,COLORS.bad][i],
+  backgroundColor:'transparent', borderWidth: i===0?3:2, borderDash: i===0?[6,3]:[], tension:.15
+})));
+
+// Régiók: a feldolgozott minta szélső értékei népességváltozás szerint (helyettesíti az 1-2 vármegyés, nem reprezentatív scatter plotot)
+const popRankFull = population.labels.map((l,i)=>({label:l, val:popChangePct(i), isRef:l==='Ország összesen'}));
+const popRankSorted = [...popRankFull].sort((a,b)=>b.val-a.val);
+barChart(document.getElementById('chart-rg-poprank'), popRankSorted.map(r=>r.label), [
+  {label:'Népességváltozás 2001–2026 (%)', data:popRankSorted.map(r=>Math.round(r.val*10)/10),
+   backgroundColor:popRankSorted.map(r=> r.isRef ? COLORS.muted : (r.val>=0?COLORS.good:COLORS.bad))}
+], {format:v=>v+'%', chartOpts:{indexAxis:'y', scales:{x:{ticks:{callback:v=>v+'%'}}}, plugins:{legend:{display:false}}}});
+
+// Régiók: hőtérkép (egyszerű HTML/CSS rács)
+const heatCounties = ['Budapest','Győr-Moson-Sopron','Pest','Zala','Szabolcs-Szatmár-Bereg','Borsod-Abaúj-Zemplén'];
+const heatMetrics = [
+  {name:'Munkanélküliség (2022, ↓ jobb)', get:c=>{const i=unemployment.labels.indexOf(c); return i>=0?unemployment.v2022[i]:null;}, invert:true},
+  {name:'Átlagkereset (2022, ↑ jobb)', get:c=>{const i=wages.labels.indexOf(c); return i>=0?wages.v2022[i]:null;}, invert:false},
+  {name:'Népességváltozás % (2001–2026, ↑ jobb)', get:c=>{const i=population.labels.indexOf(c); return i>=0?popChangePct(i):null;}, invert:false},
+  {name:'Öregedési index (2025, ↓ jobb)', get:c=>{const i=aging.labels.indexOf(c); return i>=0?aging.v2025[i]:null;}, invert:true},
+];
+function colorFor(v, invert){
+  if(v===null||v===undefined) return '#eef1f3';
+  const score = invert ? 100-v : v;
+  const r = Math.round(220 - (score*1.4));
+  const g = Math.round(110 + (score*1.1));
+  return `rgb(${Math.max(60,Math.min(220,r))},${Math.max(90,Math.min(190,g))},90)`;
+}
+let heatHTML = `<div style="display:grid;grid-template-columns:140px repeat(${heatCounties.length},1fr);gap:3px;font-size:.74rem;">`;
+heatHTML += `<div></div>` + heatCounties.map(c=>`<div style="text-align:center;font-weight:700;padding:4px 2px;color:var(--muted);">${c.length>14?c.slice(0,12)+'…':c}</div>`).join('');
+heatMetrics.forEach(m=>{
+  const vals = heatCounties.map(c=>m.get(c)).filter(v=>v!==null);
+  heatHTML += `<div style="padding:6px 4px;font-weight:600;color:var(--ink);">${m.name}</div>`;
+  heatCounties.forEach(c=>{
+    const v = m.get(c);
+    const norm01 = v===null ? null : ((v-Math.min(...vals))/((Math.max(...vals)-Math.min(...vals))||1))*100;
+    const score = m.invert ? (norm01===null?null:100-norm01) : norm01;
+    heatHTML += `<div title="${c}: ${m.name} = ${v===null?'nincs adat':v.toFixed(1)}" style="background:${colorFor(score,false)};border-radius:4px;padding:8px 2px;text-align:center;color:#fff;font-weight:700;">${v===null?'–':v.toFixed(1)}</div>`;
+  });
+});
+heatHTML += `</div>`;
+document.getElementById('heatmap').innerHTML = heatHTML;
+document.getElementById('heatmap-wrap').style.height = 'auto';
+
+/* ============================================================
+   RÉGIÓK — sematikus vármegyetérkép (rácselrendezés, NEM pontos földrajzi vetület)
+   A koordináták a vármegyék közelítő, valós relatív elhelyezkedését igyekeznek
+   visszaadni egy egyszerű, függőségmentes rácsban (nincs külső GeoJSON-betöltés).
+   ============================================================ */
+const countyGeo = [
+  {name:'Győr-Moson-Sopron',       abbr:'GyMS',  x:123, y:129},
+  {name:'Vas',                     abbr:'Vas',   x:58,  y:196},
+  {name:'Zala',                    abbr:'Zala',  x:77,  y:240},
+  {name:'Veszprém',                abbr:'Veszp', x:159, y:196},
+  {name:'Komárom-Esztergom',       abbr:'K-E',   x:205, y:140},
+  {name:'Somogy',                  abbr:'Somogy',x:150, y:273},
+  {name:'Tolna',                   abbr:'Tolna', x:224, y:262},
+  {name:'Fejér',                   abbr:'Fejér', x:233, y:196},
+  {name:'Baranya',                 abbr:'Baranya',x:205,y:317},
+  {name:'Bács-Kiskun',             abbr:'B-K',   x:315, y:251},
+  {name:'Pest',                    abbr:'Pest',  x:306, y:166},
+  {name:'Budapest',                abbr:'Bp.',   x:256, y:134},
+  {name:'Nógrád',                  abbr:'Nógrád',x:315, y:96},
+  {name:'Heves',                   abbr:'Heves', x:380, y:118},
+  {name:'Jász-Nagykun-Szolnok',    abbr:'JNSz',  x:398, y:184},
+  {name:'Csongrád-Csanád',         abbr:'Cs-Cs', x:398, y:273},
+  {name:'Borsod-Abaúj-Zemplén',    abbr:'BAZ',   x:435, y:74},
+  {name:'Hajdú-Bihar',             abbr:'H-B',   x:508, y:162},
+  {name:'Szabolcs-Szatmár-Bereg',  abbr:'SzSzB', x:563, y:96},
+  {name:'Békés',                   abbr:'Békés', x:472, y:240}
+];
+
+// Mutatódefiníciók a térképhez — mindegyik a már feldolgozott KSH-adatokra épül
+const mapIndicators = [
+  {key:'pop',   label:'Népességváltozás, 2001–2026 (%)', unit:'%', invert:false,
+    get:name => { const i = population.labels.indexOf(name); return (i>=0 && name!=='Ország összesen') ? Math.round(popChangePct(i)*10)/10 : null; }},
+  {key:'unemp', label:'Munkanélküliség, 2022 (%, ↓ jobb)', unit:'%', invert:true,
+    get:name => { const i = unemployment.labels.indexOf(name); return (i>=0 && name!=='Ország összesen') ? unemployment.v2022[i] : null; }},
+  {key:'wage',  label:'Nettó átlagkereset, 2022 (eFt/hó)', unit:' eFt', invert:false,
+    get:name => { const i = wages.labels.indexOf(name); return (i>=0 && name!=='Ország összesen') ? Math.round(wages.v2022[i]/1000) : null; }},
+  {key:'aging', label:'Öregedési index, 2025 (↓ jobb)', unit:'', invert:true,
+    get:name => { const i = aging.labels.indexOf(name); return (i>=0 && name!=='Ország összesen') ? aging.v2025[i] : null; }},
+  {key:'ownidx',label:'Kísérleti régiós helyzetindex (0–100)', unit:'', invert:false,
+    get:name => { const o = ownIndex.find(o=>o.county===name); return o ? Math.round(o.score*10)/10 : null; }}
+];
+
+function mapColor(norm01, invert){
+  if(norm01===null||norm01===undefined) return '#e3e8eb';
+  const score = invert ? 100-norm01 : norm01;
+  const r = Math.round(214 - score*1.3), g = Math.round(118 + score*0.95);
+  return `rgb(${Math.max(70,Math.min(214,r))},${Math.max(110,Math.min(190,g))},96)`;
+}
+
+function renderCountyMap(key){
+  const def = mapIndicators.find(d=>d.key===key);
+  const entries = countyGeo.map(c=>({geo:c, val:def.get(c.name)}));
+  const present = entries.map(e=>e.val).filter(v=>v!==null);
+  const minV = Math.min(...present), maxV = Math.max(...present);
+  const W=38, H=27;
+  let svg = `<svg viewBox="0 0 620 350" style="width:100%;height:auto;" role="img" aria-label="Magyarország vármegyéinek sematikus térképe, ${def.label} szerint színezve">`;
+  entries.forEach(({geo,val})=>{
+    const norm01 = (val===null||maxV===minV) ? (val===null?null:50) : ((val-minV)/(maxV-minV))*100;
+    const fill = mapColor(norm01, def.invert);
+    const tip = val===null ? `${geo.name}: adatfeldolgozás alatt — ehhez a mutatóhoz egyelőre nincs feldolgozott adat ebben a vármegyében`
+                           : `${geo.name}: ${val}${def.unit}`;
+    svg += `<g>`
+         + `<rect x="${(geo.x-W/2).toFixed(1)}" y="${(geo.y-H/2).toFixed(1)}" width="${W}" height="${H}" rx="5" `
+         + `fill="${fill}" stroke="#ffffff" stroke-width="1.6"><title>${tip}</title></rect>`
+         + `<text x="${geo.x}" y="${(geo.y+3).toFixed(1)}" text-anchor="middle" font-size="6.6" font-weight="700" fill="#1c2733" style="pointer-events:none;">${geo.abbr}</text>`
+         + `</g>`;
+  });
+  svg += `</svg>`;
+  document.getElementById('county-map').innerHTML = svg;
+
+  const lowLabel = def.invert ? 'kedvezőbb' : 'kedvezőtlenebb';
+  const highLabel = def.invert ? 'kedvezőtlenebb' : 'kedvezőbb';
+  document.getElementById('county-map-legend').innerHTML = `<div class="map-legend">
+    <span><b>${def.label}</b> — relatív skála a feldolgozott vármegyei minta minimuma–maximuma között:</span>
+    <span><span class="swatch" style="background:${mapColor(0,false)};"></span>${lowLabel} (min: ${present.length?Math.min(...present):'–'}${def.unit})</span>
+    <span><span class="swatch" style="background:${mapColor(100,false)};"></span>${highLabel} (max: ${present.length?Math.max(...present):'–'}${def.unit})</span>
+    <span><span class="swatch" style="background:#e3e8eb;border:1px solid var(--line);"></span>adatfeldolgozás alatt</span>
+  </div>`;
+}
+
+document.getElementById('county-map-controls').innerHTML = mapIndicators.map((d,i)=>
+  `<button type="button" class="map-ind-btn${i===0?' active':''}" data-key="${d.key}">${d.label}</button>`).join('');
+document.querySelectorAll('.map-ind-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.map-ind-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCountyMap(btn.dataset.key);
+  });
+});
+renderCountyMap(mapIndicators[0].key);
+
+// Régiók: rangsor — saját, kísérleti index (az országos érték külön referenciasorként, nem versenyzőként szerepel)
+document.getElementById('regions-ranking').innerHTML = ownIndex.map((o,i)=>`
+  <li><span><span class="place ${i===ownIndex.length-1?'bottom':''}">${i+1}</span>${o.county}</span><span class="score">${o.score.toFixed(1)} / 100</span></li>`).join('')
+  + `<li style="border:none;margin-top:8px;padding-top:12px;border-top:1px dashed var(--line);font-size:.85rem;color:var(--muted);"><span><b>Referencia (nem rangsorolt egység):</b> Ország összesen</span><span style="font-weight:700;">${refScore.toFixed(1)} / 100</span></li>`;
+
+// Régiók: profilkártyák
+const profiles = [
+  {name:'Budapest', mp:'erős (munkanélküliség: 2,3%, 2022)', inc:'magas (422 052 Ft nettó átlagkereset, 2022)', pop:'enyhén csökkenő (-4,7%, 2001–2026)', re:'feltehetően magas (legmagasabb jövedelem, sűrű beépítettség) — tényleges lakásár-adat: adatfeldolgozás alatt', risk:'árérzékenység, túlfűtöttség (feltételezés — tényleges lakásár-adattal még nem alátámasztott)'},
+  {name:'Pest', mp:'adatfeldolgozás alatt (vármegyei munkanélküliségi adat e körben nem szerepelt)', inc:'adatfeldolgozás alatt', pop:'erősen növekvő (+24,9%, 2001–2026) — feltehetően agglomerációs hatás (vándorlási adat nélkül nem bizonyított)', re:'feltehetően élénk, az agglomerációs növekedés miatt — adatfeldolgozás alatt', risk:'infrastrukturális leterheltség, ingázási nyomás (feltételezés, adatfeldolgozás alatt)'},
+  {name:'Győr-Moson-Sopron', mp:'erős (munkanélküliség: 2,0%, 2022 — országosan a legalacsonyabbak között)', inc:'adatfeldolgozás alatt (e körben nem szerepelt bérdadat)', pop:'adatfeldolgozás alatt', re:'feltehetően aktív (erős ipari/munkaerőpiaci háttér) — adatfeldolgozás alatt', risk:'munkaerőhiány, bérfelhajtó hatás (feltételezés, adatfeldolgozás alatt)'},
+  {name:'Zala', mp:'adatfeldolgozás alatt', inc:'adatfeldolgozás alatt', pop:'adatfeldolgozás alatt', re:'adatfeldolgozás alatt', risk:'gyors elöregedés (öregedési index 2025: 205,2 — az egyik legmagasabb a feldolgozott mintában) → hosszú távon lehetséges keresletcsökkenési kockázat'},
+  {name:'Szabolcs-Szatmár-Bereg', mp:'gyenge (munkanélküliség: 8,4%, 2022 — országosan kiemelkedően magas)', inc:'alacsony (241 855 Ft nettó átlagkereset, 2022 — legalacsonyabbak között)', pop:'csökkenő (-12,4%, 2001–2026)', re:'feltehetően visszafogott — tényleges adat: adatfeldolgozás alatt', risk:'tartós elvándorlás, jövedelmi lemaradás (a rendelkezésre álló mutatók alapján)'},
+  {name:'Borsod-Abaúj-Zemplén', mp:'adatfeldolgozás alatt', inc:'adatfeldolgozás alatt', pop:'erősen csökkenő (-19,7%, 2001–2026 — a teljes vármegyei rangsorban a 3. legnagyobb mértékű csökkenés, Békés és Nógrád után)', re:'feltehetően visszafogott — adatfeldolgozás alatt', risk:'tartós népességcsökkenés — hosszú távú lehetséges keresleti kockázat'}
+];
+document.getElementById('region-profiles').innerHTML = profiles.map(p=>`
+  <div class="profile-card">
+    <h4>${p.name}</h4>
+    <dl>
+      <dt>Munkaerőpiac:</dt><dd>${p.mp}</dd>
+      <dt>Jövedelmi szint:</dt><dd>${p.inc}</dd>
+      <dt>Népességtrend:</dt><dd>${p.pop}</dd>
+      <dt>Ingatlanpiaci aktivitás:</dt><dd>${p.re}</dd>
+      <dt>Kockázat:</dt><dd>${p.risk}</dd>
+    </dl>
+  </div>`).join('');
+
+/* ============================================================
+   TAB NAVIGÁCIÓ
+   ============================================================ */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+</script>
+</body>
+</html>
